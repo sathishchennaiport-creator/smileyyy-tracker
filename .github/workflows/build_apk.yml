@@ -1,0 +1,56 @@
+name: Build Smileyyy Tracker APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Prepare Android Project
+        run: |
+          mkdir temp_app
+          cd temp_app
+          flutter create . --project-name smileyyy_tracker --org com.smileyyy.tracker --platforms=android
+          cp -r android ../
+          cd ..
+          rm -rf temp_app
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          if "android.permission.INTERNET" not in s:
+              s = s.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <application", 1)
+          s = s.replace("android:label=\"smileyyy_tracker\"", "android:label=\"Smileyyy Tracker\"")
+          open(p, "w").write(s)
+          '
+
+      - name: Get Packages
+        run: flutter pub get
+
+      - name: Check Dart Code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build Release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmileyyyTracker-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
